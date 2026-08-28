@@ -122,17 +122,43 @@ function setupEventListeners() {
   document.getElementById('playground-form')?.addEventListener('submit', handlePlaygroundSubmit);
 
   // Copy buttons
-  document.getElementById('btn-copy-mcp')?.addEventListener('click', () => {
+  document.getElementById('btn-copy-mcp')?.addEventListener('click', async () => {
     const code = document.getElementById('mcp-config-code')?.innerText || '';
-    navigator.clipboard.writeText(code);
-    alert('MCP Configuration JSON copied to clipboard!');
+    await copyToClipboard(code, 'MCP Configuration JSON copied to clipboard!');
   });
 
-  document.getElementById('btn-copy-python')?.addEventListener('click', () => {
+  document.getElementById('btn-copy-python')?.addEventListener('click', async () => {
     const code = document.getElementById('python-snippet-code')?.innerText || '';
-    navigator.clipboard.writeText(code);
-    alert('Python SDK integration snippet copied to clipboard!');
+    await copyToClipboard(code, 'Python SDK integration snippet copied to clipboard!');
   });
+}
+
+async function copyToClipboard(text, successMessage) {
+  if (!text) {
+    alert('There is no generated content to copy yet.');
+    return;
+  }
+
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      textarea.remove();
+      if (!copied) throw new Error('Clipboard fallback failed');
+    }
+    alert(successMessage);
+  } catch (err) {
+    console.error('Failed to copy text', err);
+    alert('Copy failed. Open the app at http://localhost:3000 and try again.');
+  }
 }
 
 // Data Fetching & Rendering
