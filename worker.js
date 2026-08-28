@@ -1,4 +1,4 @@
-const repositories = [
+let repositories = [
   {
     id: 'repo-acme-core',
     name: 'Acme Logistics Enterprise Core Context',
@@ -13,7 +13,7 @@ const repositories = [
   }
 ];
 
-const items = [
+let items = [
   {
     id: 'item-1', repositoryId: 'repo-acme-core', title: 'Acme Logistics Brand & Core Overview', category: 'document',
     content: 'Acme Corp provides automated logistics and AI route optimization tools. Key Value Props: Real-time tracking, AI route optimization, zero-downtime integration. Brand Tone: Professional, authoritative, concise, and direct. Avoid jargon.',
@@ -36,7 +36,7 @@ const items = [
   }
 ];
 
-const guardrails = [
+let guardrails = [
   { id: 'guard-1', repositoryId: 'repo-acme-core', name: 'PII & Security Redaction', type: 'security', rule: 'Never expose API raw bearer tokens, internal database connection strings, or customer PII. Redact with [REDACTED].', enabled: true },
   { id: 'guard-2', repositoryId: 'repo-acme-core', name: 'Single Source of Truth Enforcement', type: 'prohibition', rule: 'Do not speculate or extrapolate business policies beyond the explicitly provided CONQUEXT context layer.', enabled: true },
   { id: 'guard-3', repositoryId: 'repo-acme-core', name: 'Markdown Formatting', type: 'formatting', rule: 'Structure technical answers with clean markdown headings, bullet points, and code blocks with syntax highlighting.', enabled: true }
@@ -44,6 +44,25 @@ const guardrails = [
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+const STATE_KEY = 'conquext-state-v1';
+
+async function loadState(env) {
+  if (!env.CONQUEXT_KV) return;
+  const saved = await env.CONQUEXT_KV.get(STATE_KEY, 'json');
+  if (!saved) {
+    await saveState(env);
+    return;
+  }
+  repositories = saved.repositories || repositories;
+  items = saved.items || items;
+  guardrails = saved.guardrails || guardrails;
+}
+
+async function saveState(env) {
+  if (!env.CONQUEXT_KV) return;
+  await env.CONQUEXT_KV.put(STATE_KEY, JSON.stringify({ repositories, items, guardrails }));
 }
 
 function mcpResult(id, result) {
@@ -54,7 +73,7 @@ function mcpError(id, code, message) {
   return json({ jsonrpc: '2.0', id, error: { code, message } }, 400);
 }
 
-async function mcp(request) {
+async function mcp(request, env) {
   if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
 
   const message = await request.json().catch(() => null);
@@ -143,7 +162,7 @@ function compileContext(repositoryId) {
   };
 }
 
-async function api(request) {
+async function api(request, env) {
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean);
   const body = request.method === 'GET' ? {} : await request.json().catch(() => ({}));
@@ -152,31 +171,31 @@ async function api(request) {
   if (url.pathname === '/api/context-items' && request.method === 'GET') return json(items.filter((item) => !url.searchParams.get('repositoryId') || item.repositoryId === url.searchParams.get('repositoryId')));
   if (url.pathname === '/api/context-items' && request.method === 'POST') {
     const item = { ...body, id: `item-${crypto.randomUUID()}`, version: 1, updatedAt: new Date().toISOString() };
-    items.push(item); return json(item, 201);
+    items.push(item); await saveState(env); return json(item, 201);
   }
   if (parts[1] === 'context-items' && parts[2] && request.method === 'PUT') {
     const item = items.find((entry) => entry.id === parts[2]);
     if (!item) return json({ error: 'Item not found' }, 404);
-    Object.assign(item, body, { updatedAt: new Date().toISOString() }); return json(item);
+    Object.assign(item, body, { updatedAt: new Date().toISOString() }); await saveState(env); return json(item);
   }
   if (parts[1] === 'context-items' && parts[2] && request.method === 'DELETE') {
     const index = items.findIndex((entry) => entry.id === parts[2]);
     if (index < 0) return json({ error: 'Item not found' }, 404);
-    items.splice(index, 1); return json({ success: true, id: parts[2] });
+    items.splice(index, 1); await saveState(env); return json({ success: true, id: parts[2] });
   }
   if (url.pathname === '/api/guardrails' && request.method === 'GET') return json(guardrails.filter((entry) => !url.searchParams.get('repositoryId') || entry.repositoryId === url.searchParams.get('repositoryId')));
   if (url.pathname === '/api/guardrails' && request.method === 'POST') {
-    const guardrail = { ...body, id: `guard-${crypto.randomUUID()}` }; guardrails.push(guardrail); return json(guardrail, 201);
+    const guardrail = { ...body, id: `guard-${crypto.randomUUID()}` }; guardrails.push(guardrail); await saveState(env); return json(guardrail, 201);
   }
   if (parts[1] === 'guardrails' && parts[2] && parts[3] === 'toggle' && request.method === 'PATCH') {
     const guardrail = guardrails.find((entry) => entry.id === parts[2]);
     if (!guardrail) return json({ error: 'Guardrail not found' }, 404);
-    guardrail.enabled = !guardrail.enabled; return json(guardrail);
+    guardrail.enabled = !guardrail.enabled; await saveState(env); return json(guardrail);
   }
   if (parts[1] === 'guardrails' && parts[2] && request.method === 'DELETE') {
     const index = guardrails.findIndex((entry) => entry.id === parts[2]);
     if (index < 0) return json({ error: 'Guardrail not found' }, 404);
-    guardrails.splice(index, 1); return json({ success: true, id: parts[2] });
+    guardrails.splice(index, 1); await saveState(env); return json({ success: true, id: parts[2] });
   }
   if (url.pathname === '/api/compile' && request.method === 'POST') return json(compileContext(body.repositoryId));
   if (url.pathname === '/api/chat' && request.method === 'POST') {
@@ -192,9 +211,10 @@ async function api(request) {
 
 export default {
   async fetch(request, env) {
+    await loadState(env);
     const pathname = new URL(request.url).pathname;
-    if (pathname === '/mcp') return mcp(request);
-    if (pathname.startsWith('/api/')) return api(request);
+    if (pathname === '/mcp') return mcp(request, env);
+    if (pathname.startsWith('/api/')) return api(request, env);
     return env.ASSETS.fetch(request);
   }
 };
