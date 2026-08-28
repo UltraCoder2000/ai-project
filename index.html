@@ -1,13 +1,300 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CONQUEXT - Shared AI Context Layer</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-  </head>
-  <body class="bg-slate-900 text-slate-100 antialiased min-h-screen">
-    <div id="root"></div>
-    <script type="module" src="/src/client/main.tsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CONQUEXT - Shared Context Layer for AI Models</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="bg-gradient-to-tr from-indigo-600 via-purple-600 to-emerald-500 p-2.5 rounded-xl shadow-lg shadow-indigo-500/20 text-white">
+          <i class="fa-solid fa-layer-group text-lg"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent">
+            CONQUEXT
+          </h1>
+          <p class="text-[10px] text-slate-400 font-mono tracking-wider uppercase">
+            Shared Context Layer for AI Models & Workflows
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Repository Stats Pill -->
+      <div id="stats-pill" class="hidden md:flex items-center space-x-4 bg-slate-800/80 px-4 py-1.5 rounded-full border border-slate-700/60 text-xs text-slate-300 font-mono">
+        <span class="flex items-center gap-1.5"><i class="fa-solid fa-database text-indigo-400"></i> <span id="stat-items">0</span> Items</span>
+        <span class="text-slate-600">•</span>
+        <span class="flex items-center gap-1.5"><i class="fa-solid fa-shield-halved text-emerald-400"></i> <span id="stat-guardrails">0</span> Guardrails</span>
+        <span class="text-slate-600">•</span>
+        <span class="flex items-center gap-1.5"><i class="fa-solid fa-bolt text-amber-400"></i> ~<span id="stat-tokens">0</span> Tokens</span>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex space-x-1 sm:space-x-2" id="nav-tabs">
+        <button data-tab="knowledge" class="nav-btn px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center space-x-2 transition-all bg-indigo-600 text-white shadow-md shadow-indigo-500/20">
+          <i class="fa-solid fa-database"></i> <span class="hidden sm:inline">Knowledge Base</span>
+        </button>
+        <button data-tab="rules" class="nav-btn px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center space-x-2 transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+          <i class="fa-solid fa-shield-halved"></i> <span class="hidden sm:inline">Rule Studio</span>
+        </button>
+        <button data-tab="playground" class="nav-btn px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center space-x-2 transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> <span class="hidden sm:inline">Playground</span>
+        </button>
+        <button data-tab="integrations" class="nav-btn px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center space-x-2 transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+          <i class="fa-solid fa-code-fork"></i> <span class="hidden sm:inline">Integrations</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Body -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- 1. Knowledge Base Tab View -->
+    <section id="tab-knowledge" class="tab-content space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-800/80 p-5 rounded-xl border border-slate-700/60 backdrop-blur">
+        <div>
+          <div class="flex items-center space-x-3">
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-database text-indigo-400"></i> CONQUEXT Repository
+            </h2>
+            <select id="repo-select" class="bg-slate-900 border border-slate-700 text-slate-200 text-sm rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none"></select>
+          </div>
+          <p class="text-slate-400 text-xs mt-1">
+            Centralized business context synchronized across all AI models (ChatGPT, Claude, Gemini, Agents).
+          </p>
+        </div>
+
+        <button id="btn-open-create-item" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2 rounded-lg flex items-center justify-center gap-2 shadow-lg transition-colors text-sm">
+          <i class="fa-solid fa-plus"></i> Add Context Item
+        </button>
+      </div>
+
+      <!-- Categories & Search -->
+      <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div class="flex flex-wrap gap-2 w-full sm:w-auto" id="category-filter-buttons">
+          <button data-cat="all" class="cat-btn px-3 py-1.5 text-xs rounded-lg font-medium transition-colors bg-indigo-600/30 text-indigo-300 border border-indigo-500/50">All Items</button>
+          <button data-cat="document" class="cat-btn px-3 py-1.5 text-xs rounded-lg font-medium transition-colors bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-700">Documents</button>
+          <button data-cat="customer_data" class="cat-btn px-3 py-1.5 text-xs rounded-lg font-medium transition-colors bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-700">Customer Data</button>
+          <button data-cat="api_spec" class="cat-btn px-3 py-1.5 text-xs rounded-lg font-medium transition-colors bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-700">API Specs</button>
+          <button data-cat="workflow" class="cat-btn px-3 py-1.5 text-xs rounded-lg font-medium transition-colors bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-700">Workflows</button>
+        </div>
+
+        <input type="text" id="item-search-input" placeholder="Search context items, tags, or contents..." class="w-full sm:w-72 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+      </div>
+
+      <!-- Items Grid -->
+      <div id="items-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 2. Rule Studio Tab View -->
+    <section id="tab-rules" class="tab-content hidden space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-800/80 p-5 rounded-xl border border-slate-700/60">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-emerald-400"></i> CONQUEXT Rule Studio & Guardrails
+          </h2>
+          <p class="text-slate-400 text-xs mt-1">
+            Enforce corporate governance, compliance requirements, security redaction, and prompt constraints across all connected AI models.
+          </p>
+        </div>
+
+        <button id="btn-open-create-guardrail" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-2 rounded-lg flex items-center justify-center gap-2 shadow-lg transition-colors text-sm">
+          <i class="fa-solid fa-plus"></i> Add Guardrail Rule
+        </button>
+      </div>
+
+      <div id="guardrails-list" class="space-y-4"></div>
+    </section>
+
+    <!-- 3. Playground Tab View -->
+    <section id="tab-playground" class="tab-content hidden space-y-6">
+      <div class="bg-slate-800/80 p-5 rounded-xl border border-slate-700/60 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-wand-magic-sparkles text-purple-400"></i> Cross-Model Synchronization Playground
+          </h2>
+          <p class="text-slate-400 text-xs mt-1">
+            Test a single prompt across multiple AI models simultaneously. CONQUEXT automatically compiles and injects uniform context.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2" id="model-toggle-group">
+          <button data-model="gpt-4o" class="model-toggle-btn text-xs px-3 py-1.5 rounded-lg border font-medium flex items-center gap-1.5 bg-indigo-600/30 border-indigo-500 text-indigo-200">
+            <i class="fa-solid fa-robot"></i> ChatGPT (GPT-4o)
+          </button>
+          <button data-model="claude-3-5-sonnet" class="model-toggle-btn text-xs px-3 py-1.5 rounded-lg border font-medium flex items-center gap-1.5 bg-indigo-600/30 border-indigo-500 text-indigo-200">
+            <i class="fa-solid fa-brain"></i> Claude 3.5 Sonnet
+          </button>
+          <button data-model="gemini-1-5-pro" class="model-toggle-btn text-xs px-3 py-1.5 rounded-lg border font-medium flex items-center gap-1.5 bg-indigo-600/30 border-indigo-500 text-indigo-200">
+            <i class="fa-solid fa-microchip"></i> Gemini 1.5 Pro
+          </button>
+        </div>
+      </div>
+
+      <form id="playground-form" class="bg-slate-800/60 p-5 rounded-xl border border-slate-700 space-y-4">
+        <div>
+          <label class="block text-slate-300 font-medium mb-2 text-sm">
+            User Prompt (Synchronized business context is automatically injected):
+          </label>
+          <div class="relative">
+            <textarea id="playground-prompt" rows="3" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-4 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-12 font-sans" placeholder="Ask anything regarding APIs, refund workflows, or customer SLAs..."></textarea>
+            <button type="submit" id="btn-run-prompt" class="absolute right-3 bottom-4 bg-indigo-600 hover:bg-indigo-500 text-white p-2.5 rounded-lg transition-colors shadow-lg">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span>Unified System Context Active for Selected Models</span>
+          </div>
+          <span class="text-slate-500">Zero repetitive prompting required</span>
+        </div>
+      </form>
+
+      <div id="playground-results-container" class="space-y-4">
+        <div class="bg-slate-800/30 border border-slate-800 rounded-xl p-12 text-center text-slate-500 text-sm">
+          Run a prompt above to see synchronized context execution across models in real-time.
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Integrations Tab View -->
+    <section id="tab-integrations" class="tab-content hidden space-y-6">
+      <div class="bg-slate-800/80 p-5 rounded-xl border border-slate-700/60">
+        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-code-fork text-sky-400"></i> Model Context Protocol (MCP) & SDK Integrations
+        </h2>
+        <p class="text-slate-400 text-xs mt-1">
+          Connect CONQUEXT directly to Claude Desktop, ChatGPT Custom GPTs, LangChain, or custom AI agent pipelines.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-800/60 rounded-xl border border-slate-700 p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-white flex items-center gap-2 text-sm">
+              <i class="fa-solid fa-server text-emerald-400"></i> Model Context Protocol (MCP) Config
+            </h3>
+            <button id="btn-copy-mcp" class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors">
+              <i class="fa-regular fa-copy"></i> Copy JSON
+            </button>
+          </div>
+          <p class="text-slate-400 text-xs">
+            Export this MCP server definition into your Claude Desktop config or custom agent host.
+          </p>
+          <pre id="mcp-config-code" class="bg-slate-900 p-4 rounded-xl border border-slate-800 text-emerald-400 font-mono text-xs overflow-x-auto max-h-64"></pre>
+        </div>
+
+        <div class="bg-slate-800/60 rounded-xl border border-slate-700 p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-white flex items-center gap-2 text-sm">
+              <i class="fa-brands fa-python text-amber-400"></i> Python Integration Snippet
+            </h3>
+            <button id="btn-copy-python" class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors">
+              <i class="fa-regular fa-copy"></i> Copy Code
+            </button>
+          </div>
+          <p class="text-slate-400 text-xs">
+            Query the compiled prompt format directly inside Python agentic workflows.
+          </p>
+          <pre id="python-snippet-code" class="bg-slate-900 p-4 rounded-xl border border-slate-800 text-amber-300 font-mono text-xs overflow-x-auto max-h-64"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modals -->
+  <!-- Create/Edit Context Item Modal -->
+  <div id="modal-item" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      <h3 id="modal-item-title-text" class="text-lg font-bold text-white">Create Context Item</h3>
+      <form id="form-context-item" class="space-y-4 text-sm">
+        <input type="hidden" id="form-item-id" />
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Title</label>
+          <input type="text" id="form-item-title" required placeholder="e.g., Enterprise SLA & Escalation Policy" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Category</label>
+            <select id="form-item-category" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="document">Document / Brand</option>
+              <option value="customer_data">Customer Data</option>
+              <option value="api_spec">API Specification</option>
+              <option value="workflow">Workflow & Process</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Priority (1 = Highest)</label>
+            <input type="number" id="form-item-priority" min="1" max="10" value="3" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Content / Business Logic</label>
+          <textarea id="form-item-content" required rows="4" placeholder="Enter exact operational context, pricing rules, or API endpoints..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-100 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Tags (comma separated)</label>
+          <input type="text" id="form-item-tags" placeholder="e.g. support, sla, billing" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex justify-end space-x-3 pt-2">
+          <button type="button" id="btn-close-modal-item" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium shadow-md">Save Context Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Guardrail Modal -->
+  <div id="modal-guardrail" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      <h3 class="text-lg font-bold text-white flex items-center gap-2">
+        <i class="fa-solid fa-sliders text-emerald-400"></i> Create Guardrail Directive
+      </h3>
+      <form id="form-guardrail" class="space-y-4 text-sm">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Rule Name</label>
+          <input type="text" id="form-guardrail-name" required placeholder="e.g., Financial Compliance Disclaimer" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Rule Type</label>
+          <select id="form-guardrail-type" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="security">Security & PII Redaction</option>
+            <option value="prohibition">Prohibition & Bounds</option>
+            <option value="tone">Tone & Brand Voice</option>
+            <option value="formatting">Formatting & Syntax</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Directive / Rule Definition</label>
+          <textarea id="form-guardrail-rule" required rows="4" placeholder="Exact prompt directive injected into model system prompts..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-100 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+        <div class="flex justify-end space-x-3 pt-2">
+          <button type="button" id="btn-close-modal-guardrail" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium shadow-md">Add Guardrail</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="border-t border-slate-800/80 bg-slate-900/50 py-4 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>CONQUEXT Shared Intelligence Layer v1.0.0 (Browser Native)</span>
+      <span class="flex items-center gap-2 text-emerald-400">
+        <i class="fa-solid fa-circle text-[8px]"></i> All Models Synchronized (ChatGPT, Claude, Gemini, Agents)
+      </span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
 </html>
