@@ -47,6 +47,7 @@ function json(data, status = 200) {
 }
 
 const STATE_KEY = 'conquext-state-v1';
+let stateQueue = Promise.resolve();
 
 async function loadState(env) {
   if (!env.CONQUEXT_KV) return;
@@ -211,10 +212,19 @@ async function api(request, env) {
 
 export default {
   async fetch(request, env) {
-    await loadState(env);
-    const pathname = new URL(request.url).pathname;
-    if (pathname === '/mcp') return mcp(request, env);
-    if (pathname.startsWith('/api/')) return api(request, env);
-    return env.ASSETS.fetch(request);
+    let release;
+    const previousRequest = stateQueue;
+    stateQueue = new Promise((resolve) => { release = resolve; });
+    await previousRequest;
+
+    try {
+      await loadState(env);
+      const pathname = new URL(request.url).pathname;
+      if (pathname === '/mcp') return mcp(request, env);
+      if (pathname.startsWith('/api/')) return api(request, env);
+      return env.ASSETS.fetch(request);
+    } finally {
+      release();
+    }
   }
 };
