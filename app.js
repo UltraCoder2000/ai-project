@@ -384,28 +384,44 @@ function renderGuardrails() {
 // Item Actions
 async function handleSaveItem(e) {
   e.preventDefault();
+  const submitButton = e.currentTarget.querySelector('button[type="submit"]');
   const id = document.getElementById('form-item-id').value;
-  const title = document.getElementById('form-item-title').value;
+  const title = document.getElementById('form-item-title').value.trim();
   const category = document.getElementById('form-item-category').value;
-  const priority = parseInt(document.getElementById('form-item-priority').value);
-  const content = document.getElementById('form-item-content').value;
+  const priority = parseInt(document.getElementById('form-item-priority').value, 10);
+  const content = document.getElementById('form-item-content').value.trim();
   const tagsStr = document.getElementById('form-item-tags').value;
   const tags = tagsStr.split(',').map((t) => t.trim()).filter(Boolean);
 
-  const payload = { repositoryId: currentRepoId, title, category, priority, content, tags, enabled: true };
+  if (!title || !content || !currentRepoId) {
+    alert('Please enter a title and content, and select a repository.');
+    return;
+  }
 
+  const payload = { repositoryId: currentRepoId, title, category, priority, content, tags, enabled: true };
   const url = id ? `/api/context-items/${id}` : '/api/context-items';
   const method = id ? 'PUT' : 'POST';
 
-  const res = await fetch(url, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
+  if (submitButton) submitButton.disabled = true;
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
 
-  if (res.ok) {
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({}));
+      throw new Error(error.error || `Request failed (${res.status})`);
+    }
+
     document.getElementById('modal-item').classList.add('hidden');
-    loadRepoData();
+    await loadRepoData();
+  } catch (err) {
+    console.error('Error saving context item', err);
+    alert(`Could not save context item: ${err.message}`);
+  } finally {
+    if (submitButton) submitButton.disabled = false;
   }
 }
 
