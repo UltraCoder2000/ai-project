@@ -46,6 +46,76 @@ function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+function mcpResult(id, result) {
+  return json({ jsonrpc: '2.0', id, result });
+}
+
+function mcpError(id, code, message) {
+  return json({ jsonrpc: '2.0', id, error: { code, message } }, 400);
+}
+
+async function mcp(request) {
+  if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
+
+  const message = await request.json().catch(() => null);
+  if (!message || message.jsonrpc !== '2.0' || !message.method) return mcpError(null, -32600, 'Invalid JSON-RPC request');
+
+  // MCP notifications do not require a response body.
+  if (message.method === 'notifications/initialized') return new Response(null, { status: 202 });
+
+  if (message.method === 'initialize') {
+    return mcpResult(message.id, {
+      protocolVersion: '2025-03-26',
+      capabilities: { tools: {}, resources: {} },
+      serverInfo: { name: 'CONQUEXT Shared Context', version: '1.0.0' }
+    });
+  }
+
+  if (message.method === 'ping') return mcpResult(message.id, {});
+
+  if (message.method === 'tools/list') {
+    return mcpResult(message.id, {
+      tools: [
+        {
+          name: 'query_conquext_context',
+          description: 'Search the shared CONQUEXT business context and return matching items.',
+          inputSchema: {
+            type: 'object',
+            properties: { query: { type: 'string' }, repositoryId: { type: 'string' } },
+            required: ['query']
+          }
+        },
+        {
+          name: 'verify_guardrail_compliance',
+          description: 'Check text against the active CONQUEXT guardrails.',
+          inputSchema: { type: 'object', properties: { text: { type: 'string' }, repositoryId: { type: 'string' } }, required: ['text'] }
+        }
+      ]
+    });
+  }
+
+  if (message.method === 'tools/call') {
+    const { name, arguments: input = {} } = message.params || {};
+    const repo = repository(input.repositoryId);
+    if (name === 'query_conquext_context') {
+      const query = String(input.query || '').toLowerCase();
+      const matches = items.filter((item) => item.repositoryId === repo.id && item.enabled &&
+        (item.title.toLowerCase().includes(query) || item.content.toLowerCase().includes(query) || item.tags.some((tag) => tag.toLowerCase().includes(query))));
+      const text = matches.length ? matches.map((item) => `${item.title}\n${item.content}`).join('\n\n') : 'No matching CONQUEXT context was found.';
+      return mcpResult(message.id, { content: [{ type: 'text', text }], isError: false });
+    }
+    if (name === 'verify_guardrail_compliance') {
+      const compiled = compileContext(repo.id);
+      const sensitive = /bearer\s+\S+|password\s*[:=]|api[_ -]?key\s*[:=]/i.test(String(input.text || ''));
+      const text = sensitive ? 'Not compliant: the text may expose a secret or credential.' : `Compliant with ${compiled.stats.totalGuardrailsIncluded} active CONQUEXT guardrails.`;
+      return mcpResult(message.id, { content: [{ type: 'text', text }], isError: sensitive });
+    }
+    return mcpError(message.id, -32601, `Unknown tool: ${name}`);
+  }
+
+  return mcpError(message.id, -32601, `Unsupported MCP method: ${message.method}`);
+}
+
 function repository(id) {
   return repositories.find((entry) => entry.id === id) || repositories.find((entry) => entry.isDefault);
 }
@@ -122,7 +192,9 @@ async function api(request) {
 
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname.startsWith('/api/')) return api(request);
+    const pathname = new URL(request.url).pathname;
+    if (pathname === '/mcp') return mcp(request);
+    if (pathname.startsWith('/api/')) return api(request);
     return env.ASSETS.fetch(request);
   }
 };
