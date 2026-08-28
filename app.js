@@ -7,6 +7,11 @@ let guardrails = [];
 let selectedCategory = 'all';
 let searchQuery = '';
 let selectedModels = ['gpt-4o', 'claude-3-5-sonnet', 'gemini-1-5-pro'];
+const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:3000' : '';
+
+function apiUrl(path) {
+  return `${API_BASE}${path}`;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   setupNavigation();
@@ -164,7 +169,7 @@ async function copyToClipboard(text, successMessage) {
 // Data Fetching & Rendering
 async function loadRepositories() {
   try {
-    const res = await fetch('/api/repositories');
+    const res = await fetch(apiUrl('/api/repositories'));
     if (res.ok) {
       repositories = await res.json();
       const repoSelect = document.getElementById('repo-select');
@@ -193,7 +198,7 @@ async function loadRepoData() {
 
 async function fetchItems() {
   try {
-    const res = await fetch(`/api/context-items?repositoryId=${currentRepoId}`);
+    const res = await fetch(apiUrl(`/api/context-items?repositoryId=${currentRepoId}`));
     if (res.ok) {
       items = await res.json();
       renderItems();
@@ -205,7 +210,7 @@ async function fetchItems() {
 
 async function fetchGuardrails() {
   try {
-    const res = await fetch(`/api/guardrails?repositoryId=${currentRepoId}`);
+    const res = await fetch(apiUrl(`/api/guardrails?repositoryId=${currentRepoId}`));
     if (res.ok) {
       guardrails = await res.json();
       renderGuardrails();
@@ -217,7 +222,7 @@ async function fetchGuardrails() {
 
 async function fetchCompiledStats() {
   try {
-    const res = await fetch('/api/compile', {
+    const res = await fetch(apiUrl('/api/compile'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ repositoryId: currentRepoId })
@@ -392,14 +397,19 @@ async function handleSaveItem(e) {
   const content = document.getElementById('form-item-content').value.trim();
   const tagsStr = document.getElementById('form-item-tags').value;
   const tags = tagsStr.split(',').map((t) => t.trim()).filter(Boolean);
+  const repositoryId = currentRepoId || document.getElementById('repo-select').value;
 
-  if (!title || !content || !currentRepoId) {
-    alert('Please enter a title and content, and select a repository.');
+  if (!title || !content) {
+    alert('Please enter both a title and content.');
+    return;
+  }
+  if (!repositoryId) {
+    alert('Please wait for the repositories to finish loading, then try again.');
     return;
   }
 
-  const payload = { repositoryId: currentRepoId, title, category, priority, content, tags, enabled: true };
-  const url = id ? `/api/context-items/${id}` : '/api/context-items';
+  const payload = { repositoryId, title, category, priority, content, tags, enabled: true };
+  const url = id ? apiUrl(`/api/context-items/${id}`) : apiUrl('/api/context-items');
   const method = id ? 'PUT' : 'POST';
 
   if (submitButton) submitButton.disabled = true;
@@ -426,7 +436,7 @@ async function handleSaveItem(e) {
 }
 
 async function toggleItem(id, enabled) {
-  await fetch(`/api/context-items/${id}`, {
+  await fetch(apiUrl(`/api/context-items/${id}`), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ enabled })
@@ -436,7 +446,7 @@ async function toggleItem(id, enabled) {
 
 async function deleteItem(id) {
   if (!confirm('Delete this context item?')) return;
-  await fetch(`/api/context-items/${id}`, { method: 'DELETE' });
+  await fetch(apiUrl(`/api/context-items/${id}`), { method: 'DELETE' });
   loadRepoData();
 }
 
@@ -462,7 +472,7 @@ async function handleSaveGuardrail(e) {
   const type = document.getElementById('form-guardrail-type').value;
   const rule = document.getElementById('form-guardrail-rule').value;
 
-  const res = await fetch('/api/guardrails', {
+  const res = await fetch(apiUrl('/api/guardrails'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ repositoryId: currentRepoId, name, type, rule, enabled: true })
@@ -475,13 +485,13 @@ async function handleSaveGuardrail(e) {
 }
 
 async function toggleGuardrail(id) {
-  await fetch(`/api/guardrails/${id}/toggle`, { method: 'PATCH' });
+  await fetch(apiUrl(`/api/guardrails/${id}/toggle`), { method: 'PATCH' });
   loadRepoData();
 }
 
 async function deleteGuardrail(id) {
   if (!confirm('Delete this guardrail directive?')) return;
-  await fetch(`/api/guardrails/${id}`, { method: 'DELETE' });
+  await fetch(apiUrl(`/api/guardrails/${id}`), { method: 'DELETE' });
   loadRepoData();
 }
 
@@ -503,7 +513,7 @@ async function handlePlaygroundSubmit(e) {
   try {
     const modelResults = await Promise.all(
       selectedModels.map(async (model) => {
-        const res = await fetch('/api/chat', {
+        const res = await fetch(apiUrl('/api/chat'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ model, prompt, repositoryId: currentRepoId })
